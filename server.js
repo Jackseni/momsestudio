@@ -65,7 +65,8 @@ function throttle(key) {
 const app = express();
 app.set('trust proxy', 1); // Render usa un proxy HTTPS
 app.use(express.json({ limit: '10mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+// no-cache: el navegador revalida siempre, así los cambios aparecen sin vaciar la caché
+app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 
 app.use(wrap(async (req, res, next) => {
   const uid = readToken(cookies(req).sid);
@@ -77,7 +78,7 @@ app.use(wrap(async (req, res, next) => {
   next();
 }));
 const needUser = (req, res, next) => (req.user ? next() : next(httpErr(401, 'Inicia sesión para continuar')));
-const needAdmin = (req, res, next) => (req.user?.role === 'admin' ? next() : next(httpErr(403, 'Solo administradora')));
+const needAdmin = (req, res, next) => (req.user?.role === 'admin' ? next() : next(httpErr(403, 'Solo administración')));
 
 async function getSettings() {
   const rows = await db(sb.from('settings').select('*'));
@@ -258,7 +259,7 @@ app.get('/api/admin/appointments', needAdmin, wrap(async (req, res) => {
 app.post('/api/admin/appointments', needAdmin, wrap(async (req, res) => {
   const { client_id } = req.body || {};
   const { data: c } = await sb.from('users').select('id').eq('id', client_id || '').maybeSingle();
-  if (!c) throw httpErr(400, 'Elige una clienta');
+  if (!c) throw httpErr(400, 'Elige un cliente');
   res.json(await buildAppointment({ ...req.body, client_id, status: 'confirmada' }));
 }));
 
@@ -352,12 +353,12 @@ app.get('/api/admin/clients', needAdmin, wrap(async (req, res) => {
   res.json(users.map((u) => { const m = appts.filter((a) => a.client_id === u.id); return { ...u, email: u.email.endsWith(NO_MAIL) ? null : u.email, can_login: !u.email.endsWith(NO_MAIL), visits: m.filter((a) => a.status === 'completada').length, spent: money(m.filter((a) => a.status === 'completada').reduce((s, a) => s + Number(a.total), 0)) }; }));
 }));
 
-// La admin registra clientas (por ejemplo las que llegan sin cuenta). Correo y clave son opcionales:
-// sin ellos la clienta queda registrada para citas y facturas, pero no puede iniciar sesión.
+// La admin registra clientes (por ejemplo las que llegan sin cuenta). Correo y clave son opcionales:
+// sin ellos el cliente queda registrado para citas y facturas, pero no puede iniciar sesión.
 const NO_MAIL = '@sin-correo.local';
 async function cleanClient(b, id) {
   const name = b.name?.toString().trim();
-  if (!name) throw httpErr(400, 'Escribe el nombre de la clienta');
+  if (!name) throw httpErr(400, 'Escribe el nombre del cliente');
   const phone = b.phone?.toString().trim() || null;
   const email = b.email?.toString().trim().toLowerCase() || '';
   if (email && !/^\S+@\S+\.\S+$/.test(email)) throw httpErr(400, 'Correo inválido');
@@ -379,11 +380,11 @@ app.post('/api/admin/clients', needAdmin, wrap(async (req, res) => {
 }));
 app.put('/api/admin/clients/:id', needAdmin, wrap(async (req, res) => {
   const { data: cur } = await sb.from('users').select('id,email,role').eq('id', req.params.id).maybeSingle();
-  if (!cur || cur.role !== 'client') throw httpErr(404, 'Clienta no encontrada');
+  if (!cur || cur.role !== 'client') throw httpErr(404, 'Cliente no encontrado');
   const c = await cleanClient(req.body || {}, cur.id);
   const upd = { name: c.name, phone: c.phone };
   if (c.email) upd.email = c.email;
-  else if (!cur.email.endsWith(NO_MAIL)) throw httpErr(400, 'No puedes quitarle el correo a una clienta con acceso');
+  else if (!cur.email.endsWith(NO_MAIL)) throw httpErr(400, 'No puedes quitarle el correo a un cliente con acceso');
   if (req.body.password) upd.password_hash = hashPassword(req.body.password);
   await db(sb.from('users').update(upd).eq('id', cur.id));
   res.json({ ok: true });

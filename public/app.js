@@ -182,7 +182,7 @@ function Contact() {
 function authForm(kind) {
   const reg = kind === 'reg';
   $('#app').innerHTML = `<div class="wrap"><div class="card auth">
-    <img src="/img/logo.png" alt=""><h2 class="center">${reg ? 'Crea tu cuenta' : 'Bienvenida'}</h2>
+    <img src="/img/logo.png" alt=""><h2 class="center">${reg ? 'Crea tu cuenta' : 'Te damos la bienvenida'}</h2>
     <p class="muted center">${reg ? 'Para agendar necesitas una cuenta' : 'Ingresa para ver y agendar tus citas'}</p>
     <form onsubmit="A.auth(event,${reg})">
       ${reg ? `<label>Nombre completo</label><input name="name" required autocomplete="name"><label>Teléfono / WhatsApp</label><input name="phone" type="tel" autocomplete="tel">` : ''}
@@ -211,7 +211,7 @@ function bookingHTML(clients) {
   const cats = [...new Set(services.map((s) => s.category))];
   return `<div class="book grid" style="grid-template-columns:1.5fr 1fr;align-items:start">
     <div>
-      ${clients ? `<div class="card" style="margin-bottom:14px"><label style="margin-top:0">Clienta</label><select onchange="bk.client=this.value"><option value="">— Elige —</option>${clients.map((c) => `<option value="${c.id}" ${bk.client === c.id ? 'selected' : ''}>${esc(c.name)} · ${esc(c.phone || c.email || '')}</option>`).join('')}</select><button type="button" class="btn ghost sm mt" onclick="A.clientModal('',true)">+ Registrar clienta nueva</button></div>` : ''}
+      ${clients ? `<div class="card" style="margin-bottom:14px"><label style="margin-top:0">Cliente</label><select onchange="bk.client=this.value"><option value="">— Elige —</option>${clients.map((c) => `<option value="${c.id}" ${bk.client === c.id ? 'selected' : ''}>${esc(c.name)} · ${esc(c.phone || c.email || '')}</option>`).join('')}</select><button type="button" class="btn ghost sm mt" onclick="A.clientModal('',true)">+ Registrar cliente nuevo</button></div>` : ''}
       <div class="card"><h3>1 · Servicios</h3>
         ${cats.map((c) => `<p class="cat-title serif" style="font-size:1.25rem;margin:16px 0 8px">${esc(c)}</p>${services.filter((s) => s.category === c).map((s) => `
           <label class="check"><input type="checkbox" ${bk.sel.has(s.id) ? 'checked' : ''} onchange="A.toggleSvc('${s.id}',this.checked)"><span>${esc(s.name)}<small class="muted" style="display:block">${s.duration_min} min</small></span><span class="price">${L(s.price)}</span></label>`).join('')}`).join('')}
@@ -263,7 +263,7 @@ A.pickTime = (t) => { bk.time = t; paintSummary(); loadSlots(); };
 A.submitBooking = guard(async () => {
   const admin = S.user?.role === 'admin';
   const body = { service_ids: [...bk.sel], promo_id: bk.promo || null, date: bk.date, time: bk.time, notes: bk.notes };
-  if (admin) { if (!bk.client) throw new Error('Elige una clienta'); body.client_id = bk.client; }
+  if (admin) { if (!bk.client) throw new Error('Elige un cliente'); body.client_id = bk.client; }
   await api(admin ? '/api/admin/appointments' : '/api/appointments', 'POST', body);
   Object.assign(bk, { sel: new Set(), promo: '', date: '', time: '', notes: '', client: '' });
   toast(admin ? 'Cita creada ✨' : '¡Cita solicitada! Ahora sube tu comprobante 💖');
@@ -326,10 +326,10 @@ A.sendPay = guard(async (e, id, admin) => {
 A.viewProof = (id) => modal(`<h3>Comprobante</h3><img class="proof" src="/api/payments/${id}/proof" alt="Comprobante" onerror="this.outerHTML='<p class=muted>No se pudo cargar la imagen</p>'"><a class="btn ghost sm" target="_blank" href="/api/payments/${id}/proof">Abrir en pestaña nueva</a>`, true);
 
 // ================= ADMIN =================
-const ADMIN_NAV = [['', '📊', 'Resumen'], ['citas', '📅', 'Citas'], ['horarios', '⏰', 'Horarios'], ['pagos', '💳', 'Pagos'], ['facturas', '🧾', 'Facturación'], ['reportes', '📈', 'Reportes'], ['servicios', '💅', 'Servicios'], ['promos', '🎀', 'Promociones'], ['galeria', '🖼️', 'Nuestro trabajo'], ['clientas', '👩', 'Clientas'], ['ajustes', '⚙️', 'Ajustes']];
+const ADMIN_NAV = [['', '📊', 'Resumen'], ['citas', '📅', 'Citas'], ['horarios', '⏰', 'Horarios'], ['pagos', '💳', 'Pagos'], ['facturas', '🧾', 'Facturación'], ['reportes', '📈', 'Reportes'], ['servicios', '💅', 'Servicios'], ['promos', '🎀', 'Promociones'], ['galeria', '🖼️', 'Nuestro trabajo'], ['clientes', '👩', 'Clientes'], ['ajustes', '⚙️', 'Ajustes']];
 async function Admin(sub) {
   if (S.user?.role !== 'admin') { location.hash = '#/login'; return; }
-  const view = { '': AdmHome, citas: AdmAppts, horarios: AdmHours, pagos: AdmPayments, facturas: AdmInvoices, reportes: AdmReports, servicios: AdmServices, promos: AdmPromos, galeria: AdmGallery, clientas: AdmClients, ajustes: AdmSettings }[sub];
+  const view = { '': AdmHome, citas: AdmAppts, horarios: AdmHours, pagos: AdmPayments, facturas: AdmInvoices, reportes: AdmReports, servicios: AdmServices, promos: AdmPromos, galeria: AdmGallery, clientes: AdmClients, ajustes: AdmSettings }[sub];
   if (!view) return (location.hash = '#/admin');
   const badge = { citas: S.badge.requests, pagos: S.badge.pending };
   $('#app').innerHTML = `<div class="admin"><aside class="side">${ADMIN_NAV.map(([k, i, t]) => `<a href="#/admin${k ? '/' + k : ''}" class="${sub === k ? 'on' : ''}"><span>${i}</span>${t}${badge[k] ? `<span class="badge">${badge[k]}</span>` : ''}</a>`).join('')}</aside><div id="adm"><div class="empty">Cargando…</div></div></div>`;
@@ -359,7 +359,7 @@ async function AdmAppts(el) {
   const list = await api('/api/admin/appointments' + (apptFilter ? `?status=${apptFilter}` : ''));
   el.innerHTML = `<div class="page-h"><h2>Citas y solicitudes</h2><button class="btn" onclick="A.newAppt()">+ Nueva cita</button></div>
   <div class="tabs">${[['pendiente', 'Solicitudes'], ['confirmada', 'Confirmadas'], ['completada', 'Completadas'], ['cancelada', 'Canceladas'], ['', 'Todas']].map(([k, t]) => `<button class="${apptFilter === k ? 'on' : ''}" onclick="apptFilter='${k}';route()">${t}</button>`).join('')}</div>
-  <div class="card scroll">${list.length ? `<table class="tbl"><thead><tr><th>Fecha</th><th>Clienta</th><th>Servicios</th><th>Total</th><th>Pagado</th><th>Estado</th><th></th></tr></thead><tbody>
+  <div class="card scroll">${list.length ? `<table class="tbl"><thead><tr><th>Fecha</th><th>Cliente</th><th>Servicios</th><th>Total</th><th>Pagado</th><th>Estado</th><th></th></tr></thead><tbody>
   ${list.map((a) => `<tr><td><b>${fShort(a.date)}</b><br><small class="muted">${fTime(a.time)}</small></td>
     <td>${esc(a.client?.name)}<br><small class="muted">${esc(a.client?.phone || (a.client?.email?.endsWith('@sin-correo.local') ? '' : a.client?.email) || '')}</small></td>
     <td>${a.items.map((i) => esc(i.name)).join(', ')}${a.notes ? `<br><small class="muted">📝 ${esc(a.notes)}</small>` : ''}</td>
@@ -397,7 +397,7 @@ async function AdmPayments(el) {
   const list = await api('/api/admin/payments?status=' + payFilter);
   el.innerHTML = `<div class="page-h"><h2>Pagos y depósitos</h2></div>
   <div class="tabs">${[['pendiente', 'Por verificar'], ['verificado', 'Verificados'], ['rechazado', 'Rechazados']].map(([k, t]) => `<button class="${payFilter === k ? 'on' : ''}" onclick="payFilter='${k}';route()">${t}</button>`).join('')}</div>
-  <div class="card scroll">${list.length ? `<table class="tbl"><thead><tr><th>Recibido</th><th>Clienta</th><th>Cita</th><th>Método</th><th>Monto</th><th>Referencia</th><th></th></tr></thead><tbody>
+  <div class="card scroll">${list.length ? `<table class="tbl"><thead><tr><th>Recibido</th><th>Cliente</th><th>Cita</th><th>Método</th><th>Monto</th><th>Referencia</th><th></th></tr></thead><tbody>
   ${list.map((p) => `<tr><td>${fShort(p.paid_on)}</td><td>${esc(p.appointment?.client?.name)}</td><td>${p.appointment ? fShort(p.appointment.date) + ' · ' + L(p.appointment.total) : ''}</td><td>${p.method}</td><td><b>${L(p.amount)}</b></td><td>${esc(p.reference || '—')}</td>
   <td><div class="acts">${p.proof_path ? `<button class="btn ghost sm" onclick="A.viewProof('${p.id}')">Ver imagen</button>` : ''}
   ${p.status === 'pendiente' ? `<button class="btn ok sm" onclick="A.verify('${p.id}')">✓ Depósito verificado</button><button class="btn bad sm" onclick="A.reject('${p.id}')">Rechazar</button>` : chip(p.status)}</div></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nada por aquí 🌸</div>'}</div>`;
@@ -413,7 +413,7 @@ async function AdmInvoices(el) {
   const valid = list.filter((i) => i.status === 'emitida');
   el.innerHTML = `<div class="page-h"><h2>Facturación</h2>${rangeInputs('invRange')}</div>
   <div class="grid g3">${stat('Facturas emitidas', valid.length)}${stat('Total facturado', L(valid.reduce((s, i) => s + Number(i.total), 0)))}${stat('Cobrado', L(valid.reduce((s, i) => s + i.paid, 0)), 'gold')}</div>
-  <div class="card mt scroll">${list.length ? `<table class="tbl"><thead><tr><th>N°</th><th>Fecha</th><th>Clienta</th><th>Total</th><th>Cobrado</th><th>Estado</th><th></th></tr></thead><tbody>
+  <div class="card mt scroll">${list.length ? `<table class="tbl"><thead><tr><th>N°</th><th>Fecha</th><th>Cliente</th><th>Total</th><th>Cobrado</th><th>Estado</th><th></th></tr></thead><tbody>
   ${list.map((i) => `<tr><td><b>${invNo(i.number)}</b></td><td>${fShort(i.issued_on)}</td><td>${esc(i.client_name)}</td><td>${L(i.total)}</td><td>${L(i.paid)}</td><td>${chip(i.status)}</td>
   <td><div class="acts"><button class="btn ghost sm" onclick="A.showInvoice('${i.id}')">Ver / imprimir</button>${i.status === 'emitida' ? `<button class="btn bad sm" onclick="A.voidInvoice('${i.id}')">Anular</button>` : ''}</div></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Sin facturas en este rango</div>'}</div>`;
 }
@@ -425,7 +425,7 @@ A.showInvoice = (id) => {
   const i = window._inv.find((x) => x.id === id), b = S.pub.business;
   modal(`<div id="print-area" class="invoice"><div class="head"><div><img class="lg" src="/img/logo.png" alt=""><br><small class="muted">${esc(b?.address || '')} ${b?.phone ? '· ' + esc(b.phone) : ''}</small></div>
     <div class="right"><h3>FACTURA</h3><b>${invNo(i.number)}</b><br><small>${fDate(i.issued_on)}</small>${i.status === 'anulada' ? '<br><b style="color:var(--bad)">ANULADA</b>' : ''}</div></div>
-    <p><b>Clienta:</b> ${esc(i.client_name)}</p>
+    <p><b>Cliente:</b> ${esc(i.client_name)}</p>
     <table class="mt"><thead><tr><th>Servicio</th><th class="r">Precio</th></tr></thead><tbody>${i.items.map((x) => `<tr><td>${esc(x.name)}</td><td class="r">${L(x.price)}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td class="r">Subtotal</td><td class="r">${L(i.subtotal)}</td></tr>${Number(i.discount) ? `<tr><td class="r">Descuento</td><td class="r">− ${L(i.discount)}</td></tr>` : ''}<tr><td class="r"><b>Total</b></td><td class="r"><b>${L(i.total)}</b></td></tr><tr><td class="r">Pagado</td><td class="r">${L(i.paid)}</td></tr></tfoot></table>
     <p class="center muted mt2">¡Gracias por visitarnos! 💅</p></div>
@@ -474,7 +474,7 @@ A.setPrice = guard(async (id, input) => {
   const s = window._svc.find((x) => x.id === id);
   await api(`/api/admin/services/${id}`, 'PUT', { ...s, price: input.value }); s.price = input.value; toast(`Precio actualizado: ${L(input.value)}`);
 });
-A.toggleSvcActive = guard(async (id, active) => { await api(`/api/admin/services/${id}/active`, 'PATCH', { active }); S.pub = await api('/api/public'); toast(active ? 'Servicio visible' : 'Servicio oculto para clientas'); route(); });
+A.toggleSvcActive = guard(async (id, active) => { await api(`/api/admin/services/${id}/active`, 'PATCH', { active }); S.pub = await api('/api/public'); toast(active ? 'Servicio visible' : 'Servicio oculto para clientes'); route(); });
 A.delSvc = guard(async (id) => {
   const s = window._svc.find((x) => x.id === id);
   if (!confirm(`¿Eliminar "${s.name}" para siempre?\nLas citas y facturas anteriores no se alteran. Las promos solo de este servicio también se eliminan.\n(Si solo quieres ocultarlo, usa Desactivar.)`)) return;
@@ -488,7 +488,7 @@ A.svcModal = (id) => {
     <label>Categoría</label><input name="category" list="cats" required value="${esc(s.category)}"><datalist id="cats">${cats.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
     <label>Descripción</label><textarea name="description" rows="2">${esc(s.description || '')}</textarea>
     <div class="grid g2" style="gap:12px"><div><label>Precio (L)</label><input name="price" type="number" step="0.01" min="0" required value="${s.price}"></div><div><label>Duración (min)</label><input name="duration_min" type="number" min="15" step="5" required value="${s.duration_min}"></div></div>
-    <label class="check" style="margin-top:14px"><input type="checkbox" name="active" ${s.active ? 'checked' : ''}> Visible para clientas</label>
+    <label class="check" style="margin-top:14px"><input type="checkbox" name="active" ${s.active ? 'checked' : ''}> Visible para clientes</label>
     <button class="btn mt" style="width:100%">Guardar</button></form>`);
 };
 A.saveSvc = guard(async (e, id) => {
@@ -559,16 +559,16 @@ A.saveWork = guard(async (e, id) => {
 A.toggleWork = guard(async (id, active) => { await api(`/api/admin/gallery/${id}/active`, 'PATCH', { active }); S.pub = await api('/api/public'); route(); });
 A.delWork = guard(async (id) => { if (!confirm('¿Eliminar este diseño y su foto?')) return; await api(`/api/admin/gallery/${id}`, 'DELETE'); S.pub = await api('/api/public'); toast('Eliminado'); route(); });
 
-// ---- clientas
+// ---- clientes
 async function AdmClients(el) {
   const list = await api('/api/admin/clients');
   window._clients = list;
-  el.innerHTML = `<div class="page-h"><h2>Clientas</h2><span class="muted">${list.length} registradas</span><button class="btn" onclick="A.clientModal()">+ Registrar clienta</button></div><div class="card scroll">${list.length ? `<table class="tbl"><thead><tr><th>Nombre</th><th>Correo</th><th>Teléfono</th><th>Visitas</th><th class="right">Total gastado</th><th></th></tr></thead><tbody>${list.map((c) => `<tr><td><b>${esc(c.name)}</b>${c.can_login ? '' : '<br><small class="muted">sin acceso a la web</small>'}</td><td>${esc(c.email || '—')}</td><td>${c.phone ? `<a href="https://wa.me/${esc(c.phone.replace(/\D/g, ''))}" target="_blank">${esc(c.phone)}</a>` : '—'}</td><td>${c.visits}</td><td class="right">${L(c.spent)}</td><td class="right"><button class="btn ghost sm" onclick="A.clientModal('${c.id}')">Editar</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Aún no hay clientas registradas</div>'}</div>`;
+  el.innerHTML = `<div class="page-h"><h2>Clientes</h2><span class="muted">${list.length} registrados</span><button class="btn" onclick="A.clientModal()">+ Registrar cliente</button></div><div class="card scroll">${list.length ? `<table class="tbl"><thead><tr><th>Nombre</th><th>Correo</th><th>Teléfono</th><th>Visitas</th><th class="right">Total gastado</th><th></th></tr></thead><tbody>${list.map((c) => `<tr><td><b>${esc(c.name)}</b>${c.can_login ? '' : '<br><small class="muted">sin acceso a la web</small>'}</td><td>${esc(c.email || '—')}</td><td>${c.phone ? `<a href="https://wa.me/${esc(c.phone.replace(/\D/g, ''))}" target="_blank">${esc(c.phone)}</a>` : '—'}</td><td>${c.visits}</td><td class="right">${L(c.spent)}</td><td class="right"><button class="btn ghost sm" onclick="A.clientModal('${c.id}')">Editar</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Aún no hay clientes. <br><br><button class="btn" onclick="A.clientModal()">+ Registrar cliente</button></div>'}</div>`;
 }
 A.clientModal = (id, fromAppt) => {
   const c = id ? window._clients.find((x) => x.id === id) : { name: '', phone: '', email: '', can_login: false };
-  modal(`<h3>${id ? 'Editar' : 'Registrar'} clienta</h3>
-  <p class="muted">${id ? '' : 'Nombre y teléfono bastan para agendarle citas. El correo y la contraseña son opcionales: sirven si quieres que ella también entre a la página.'}</p>
+  modal(`<h3>${id ? 'Editar' : 'Registrar'} cliente</h3>
+  <p class="muted">${id ? '' : 'Nombre y teléfono bastan para agendarle citas. El correo y la contraseña son opcionales: sirven si quieres que también entre a la página.'}</p>
   <form onsubmit="A.saveClient(event,'${id || ''}',${!!fromAppt})">
     <label>Nombre completo</label><input name="name" required maxlength="100" value="${esc(c.name)}">
     <label>Teléfono / WhatsApp</label><input name="phone" type="tel" value="${esc(c.phone || '')}" placeholder="+504 9999-9999">
@@ -580,7 +580,7 @@ A.saveClient = guard(async (e, id, fromAppt) => {
   e.preventDefault(); const f = e.target;
   const body = { name: f.name.value, phone: f.phone.value, email: f.email.value, password: f.password.value };
   const r = await api(id ? `/api/admin/clients/${id}` : '/api/admin/clients', id ? 'PUT' : 'POST', body);
-  toast(id ? 'Clienta actualizada' : 'Clienta registrada ✨'); closeModal();
+  toast(id ? 'Cliente actualizado' : 'Cliente registrado ✨'); closeModal();
   if (fromAppt) A.newAppt(r.id); else route();
 });
 
@@ -592,7 +592,7 @@ async function AdmHours(el) {
   const free = day.slots.filter((s) => s.state === 'free').length;
   const upcoming = Array.from({ length: 10 }, (_, i) => addDays(todayStr(), i));
   el.innerHTML = `<div class="page-h"><h2>Horarios disponibles</h2><input type="date" style="width:auto" min="${todayStr()}" value="${hrDate}" onchange="hrDate=this.value;route()"></div>
-  <p class="muted" style="margin:-8px 0 14px">Las clientas solo pueden reservar en las horas habilitadas. Toca una hora para bloquearla o habilitarla; se guarda al instante.</p>
+  <p class="muted" style="margin:-8px 0 14px">Los clientes solo pueden reservar en las horas habilitadas. Toca una hora para bloquearla o habilitarla; se guarda al instante.</p>
   <div class="tabs">${upcoming.map((d) => { const ov = overrides.find((o) => o.date === d); return `<button class="${d === hrDate ? 'on' : ''}" onclick="hrDate='${d}';route()">${fShort(d)}${ov ? (ov.closed ? ' ⛔' : ' ✎') : ''}</button>`; }).join('')}</div>
   <div class="card"><div class="row"><div class="grow"><h3 style="margin:0">${fDate(hrDate)}</h3>
       <small class="muted">${day.closed ? 'Día cerrado' : `${fTime(day.open)} – ${fTime(day.close)} · ${free} horas libres`}${day.custom ? ' · horario personalizado' : ''}</small></div>
@@ -621,7 +621,7 @@ async function AdmSettings(el) {
   const s = await api('/api/admin/settings'); const { business: b, bank, hours: h } = s;
   const days = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   el.innerHTML = `<div class="page-h"><h2>Ajustes</h2></div><div class="grid g2">
-  <form class="card" onsubmit="A.saveSet(event,'bank')"><h3>Cuenta para transferencias</h3><p class="muted">Se muestra a las clientas al subir su comprobante.</p>
+  <form class="card" onsubmit="A.saveSet(event,'bank')"><h3>Cuenta para transferencias</h3><p class="muted">Se muestra a los clientes al subir su comprobante.</p>
     <label>Banco</label><input name="bank" value="${esc(bank.bank)}"><label>Tipo de cuenta</label><input name="type" value="${esc(bank.type)}"><label>Número de cuenta</label><input name="account" value="${esc(bank.account)}"><label>A nombre de</label><input name="holder" value="${esc(bank.holder)}"><label>Nota</label><input name="note" value="${esc(bank.note || '')}"><button class="btn mt">Guardar</button></form>
   <form class="card" onsubmit="A.saveSet(event,'business')"><h3>Datos del negocio</h3>
     <p class="muted">Esto aparece en la página <b>Contáctanos</b> y en el pie de página.</p>
