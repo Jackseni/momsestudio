@@ -89,6 +89,7 @@ app.post('/api/register', wrap(async (req, res) => {
   const { name, email, phone, password } = req.body || {};
   if (!name?.trim() || !email?.includes('@') || !password || password.length < 6) throw httpErr(400, 'Completa nombre, correo y una contraseña de mínimo 6 caracteres');
   const mail = email.trim().toLowerCase();
+  if (mail.endsWith(NO_MAIL)) throw httpErr(400, 'Correo inválido');
   const { data: ex } = await sb.from('users').select('id').eq('email', mail).maybeSingle();
   if (ex) throw httpErr(409, 'Ese correo ya está registrado');
   const u = (await db(sb.from('users').insert({ name: name.trim(), email: mail, phone: phone?.trim() || null, password_hash: hashPassword(password), role: 'client' }).select()))[0];
@@ -116,9 +117,11 @@ app.get('/api/public', wrap(async (req, res) => {
     getSettings(),
   ]);
   const t = today();
+  const { data: gal } = await sb.from('gallery').select('*').eq('active', true).order('created_at', { ascending: false }); // sin tabla → vacío
   res.json({
     services,
     promos: promos.filter((p) => (!p.starts_on || p.starts_on <= t) && (!p.ends_on || p.ends_on >= t)),
+    gallery: (gal || []).map(galleryItem),
     business: settings.business, bank: settings.bank, hours: settings.hours,
   });
 }));
@@ -307,8 +310,17 @@ app.get('/api/admin/services', needAdmin, wrap(async (req, res) => res.json(awai
 app.post('/api/admin/services', needAdmin, wrap(async (req, res) => res.json((await db(sb.from('services').insert(cleanService(req.body || {})).select()))[0])));
 app.put('/api/admin/services/:id', needAdmin, wrap(async (req, res) => res.json((await db(sb.from('services').update(cleanService(req.body || {})).eq('id', req.params.id).select()))[0])));
 app.delete('/api/admin/services/:id', needAdmin, wrap(async (req, res) => {
-  // se desactiva en lugar de borrar para conservar el historial
-  await db(sb.from('services').update({ active: false }).eq('id', req.params.id)); res.json({ ok: true });
+  // Borrado real. Citas y facturas guardan una copia del servicio, así que el historial no se pierde.
+  // Las promos que eran solo para este servicio se eliminan (si no, pasarían a aplicar a toda la cita).
+  await db(sb.from('promos').delete().eq('service_id', req.params.id));
+  await db(sb.from('services').delete().eq('id', req.params.id));
+  res.json({ ok: true });
+}));
+app.patch('/api/admin/services/:id/active', needAdmin, wrap(async (req, res) => {
+  await db(sb.from('services').update({ active: !!req.body?.active }).eq('id', req.params.id)); res.json({ ok: true });
+}));
+app.patch('/api/admin/promos/:id/active', needAdmin, wrap(async (req, res) => {
+  await db(sb.from('promos').update({ active: !!req.body?.active }).eq('id', req.params.id)); res.json({ ok: true });
 }));
 
 const cleanPromo = (b) => {
@@ -337,12 +349,53 @@ app.post('/api/admin/invoices/:id/void', needAdmin, wrap(async (req, res) => { a
 app.get('/api/admin/clients', needAdmin, wrap(async (req, res) => {
   const users = await db(sb.from('users').select('id,name,email,phone,created_at').eq('role', 'client').order('created_at', { ascending: false }));
   const appts = await db(sb.from('appointments').select('client_id,status,total'));
-  res.json(users.map((u) => { const m = appts.filter((a) => a.client_id === u.id); return { ...u, visits: m.filter((a) => a.status === 'completada').length, spent: money(m.filter((a) => a.status === 'completada').reduce((s, a) => s + Number(a.total), 0)) }; }));
+  res.json(users.map((u) => { const m = appts.filter((a) => a.client_id === u.id); return { ...u, email: u.email.endsWith(NO_MAIL) ? null : u.email, can_login: !u.email.endsWith(NO_MAIL), visits: m.filter((a) => a.status === 'completada').length, spent: money(m.filter((a) => a.status === 'completada').reduce((s, a) => s + Number(a.total), 0)) }; }));
+}));
+
+// La admin registra clientas (por ejemplo las que llegan sin cuenta). Correo y clave son opcionales:
+// sin ellos la clienta queda registrada para citas y facturas, pero no puede iniciar sesión.
+const NO_MAIL = '@sin-correo.local';
+async function cleanClient(b, id) {
+  const name = b.name?.toString().trim();
+  if (!name) throw httpErr(400, 'Escribe el nombre de la clienta');
+  const phone = b.phone?.toString().trim() || null;
+  const email = b.email?.toString().trim().toLowerCase() || '';
+  if (email && !/^\S+@\S+\.\S+$/.test(email)) throw httpErr(400, 'Correo inválido');
+  if (!email && !phone) throw httpErr(400, 'Escribe al menos un teléfono o un correo');
+  if (b.password && b.password.length < 6) throw httpErr(400, 'La contraseña debe tener mínimo 6 caracteres');
+  if (b.password && !email) throw httpErr(400, 'Para darle contraseña necesitas su correo');
+  if (email) {
+    const { data: ex } = await sb.from('users').select('id').eq('email', email).maybeSingle();
+    if (ex && ex.id !== id) throw httpErr(409, 'Ese correo ya está registrado');
+  }
+  return { name: name.slice(0, 100), phone, email };
+}
+app.post('/api/admin/clients', needAdmin, wrap(async (req, res) => {
+  const c = await cleanClient(req.body || {});
+  const row = { name: c.name, phone: c.phone, email: c.email || `${crypto.randomUUID()}${NO_MAIL}`, role: 'client',
+    password_hash: hashPassword(req.body.password || crypto.randomBytes(18).toString('hex')) };
+  const u = (await db(sb.from('users').insert(row).select('id,name,phone')))[0];
+  res.json(u);
+}));
+app.put('/api/admin/clients/:id', needAdmin, wrap(async (req, res) => {
+  const { data: cur } = await sb.from('users').select('id,email,role').eq('id', req.params.id).maybeSingle();
+  if (!cur || cur.role !== 'client') throw httpErr(404, 'Clienta no encontrada');
+  const c = await cleanClient(req.body || {}, cur.id);
+  const upd = { name: c.name, phone: c.phone };
+  if (c.email) upd.email = c.email;
+  else if (!cur.email.endsWith(NO_MAIL)) throw httpErr(400, 'No puedes quitarle el correo a una clienta con acceso');
+  if (req.body.password) upd.password_hash = hashPassword(req.body.password);
+  await db(sb.from('users').update(upd).eq('id', cur.id));
+  res.json({ ok: true });
 }));
 
 app.get('/api/admin/settings', needAdmin, wrap(async (req, res) => res.json(await getSettings())));
 app.put('/api/admin/settings/:key(business|bank|hours)', needAdmin, wrap(async (req, res) => {
-  const v = req.body || {};
+  let v = req.body || {};
+  if (req.params.key === 'business') {
+    const t = (x, n = 200) => (x ?? '').toString().trim().slice(0, n);
+    v = { name: t(v.name, 80), contact_name: t(v.contact_name, 80), phone: t(v.phone, 40), email: t(v.email, 120), address: t(v.address, 200), instagram: t(v.instagram, 80), facebook: t(v.facebook, 120), about: t(v.about, 400) };
+  }
   if (req.params.key === 'hours') {
     if (!/^\d{2}:\d{2}$/.test(v.open) || !/^\d{2}:\d{2}$/.test(v.close) || toMin(v.open) >= toMin(v.close)) throw httpErr(400, 'Horario inválido');
     v.slot = [15, 30, 60].includes(+v.slot) ? +v.slot : 30;
@@ -382,6 +435,54 @@ app.delete('/api/admin/day', needAdmin, wrap(async (req, res) => {
 app.get('/api/admin/overrides', needAdmin, wrap(async (req, res) => {
   const { data } = await sb.from('day_overrides').select('*').gte('date', today()).order('date').limit(60);
   res.json(data || []);
+}));
+
+// ---------- admin: galería "Nuestro trabajo" ----------
+const GALLERY = 'galeria';
+const galleryItem = (g) => ({ id: g.id, title: g.title, description: g.description, active: g.active, url: sb.storage.from(GALLERY).getPublicUrl(g.image_path).data.publicUrl });
+async function saveGalleryImage(dataUrl) {
+  const m = /^data:(image\/(png|jpeg|webp));base64,(.+)$/.exec(dataUrl || '');
+  if (!m) throw httpErr(400, 'Sube una imagen JPG, PNG o WebP');
+  const buf = Buffer.from(m[3], 'base64');
+  if (buf.length > 6 * 1024 * 1024) throw httpErr(400, 'La imagen pesa más de 6 MB');
+  const p = `${crypto.randomUUID()}.${m[2] === 'jpeg' ? 'jpg' : m[2]}`;
+  const { error } = await sb.storage.from(GALLERY).upload(p, buf, { contentType: m[1], cacheControl: '31536000' });
+  if (error) throw httpErr(500, 'No se pudo guardar la imagen: ' + error.message);
+  return p;
+}
+const galleryErr = (e) => (/gallery/.test(e.message) ? httpErr(500, 'Falta crear la tabla gallery: ejecuta supabase/migrations/003_gallery.sql en Supabase') : e);
+const cleanGallery = (b) => {
+  if (!b.title?.trim()) throw httpErr(400, 'Ponle un título al diseño');
+  return { title: b.title.trim().slice(0, 100), description: b.description?.toString().trim().slice(0, 400) || null };
+};
+app.get('/api/admin/gallery', needAdmin, wrap(async (req, res) => {
+  const { data, error } = await sb.from('gallery').select('*').order('created_at', { ascending: false });
+  if (error) throw galleryErr(error);
+  res.json(data.map(galleryItem));
+}));
+app.post('/api/admin/gallery', needAdmin, wrap(async (req, res) => {
+  const row = { ...cleanGallery(req.body || {}), image_path: await saveGalleryImage(req.body.image) };
+  const { data, error } = await sb.from('gallery').insert(row).select();
+  if (error) { await sb.storage.from(GALLERY).remove([row.image_path]); throw galleryErr(error); }
+  res.json(galleryItem(data[0]));
+}));
+app.put('/api/admin/gallery/:id', needAdmin, wrap(async (req, res) => {
+  const upd = cleanGallery(req.body || {});
+  const { data: old } = await sb.from('gallery').select('image_path').eq('id', req.params.id).maybeSingle();
+  if (!old) throw httpErr(404, 'No encontrado');
+  if (req.body.image) upd.image_path = await saveGalleryImage(req.body.image);
+  const g = (await db(sb.from('gallery').update(upd).eq('id', req.params.id).select()))[0];
+  if (upd.image_path) await sb.storage.from(GALLERY).remove([old.image_path]);
+  res.json(galleryItem(g));
+}));
+app.patch('/api/admin/gallery/:id/active', needAdmin, wrap(async (req, res) => {
+  await db(sb.from('gallery').update({ active: !!req.body?.active }).eq('id', req.params.id)); res.json({ ok: true });
+}));
+app.delete('/api/admin/gallery/:id', needAdmin, wrap(async (req, res) => {
+  const { data: g } = await sb.from('gallery').select('image_path').eq('id', req.params.id).maybeSingle();
+  await db(sb.from('gallery').delete().eq('id', req.params.id));
+  if (g) await sb.storage.from(GALLERY).remove([g.image_path]);
+  res.json({ ok: true });
 }));
 
 // ---------- admin: reportes ----------
@@ -441,6 +542,8 @@ async function bootstrap() {
   if (tErr) { console.error('\n⚠  No se encontró la base de datos. Ejecuta supabase/schema.sql en el SQL Editor de Supabase.\n   Detalle:', tErr.message, '\n'); process.exit(1); }
   const { error: bErr } = await sb.storage.createBucket(BUCKET, { public: false, fileSizeLimit: 6 * 1024 * 1024 });
   if (bErr && !/already exists|duplicate/i.test(bErr.message)) console.warn('Bucket:', bErr.message);
+  const { error: gErr } = await sb.storage.createBucket(GALLERY, { public: true, fileSizeLimit: 6 * 1024 * 1024 });
+  if (gErr && !/already exists|duplicate/i.test(gErr.message)) console.warn('Bucket galería:', gErr.message);
   const { data: admin } = await sb.from('users').select('id').eq('role', 'admin').limit(1);
   if (!admin?.length) {
     if (!ADMIN_EMAIL || !ADMIN_PASSWORD) { console.warn('No hay administradora: define ADMIN_EMAIL y ADMIN_PASSWORD en .env'); return; }

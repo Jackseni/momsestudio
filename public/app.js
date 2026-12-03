@@ -63,9 +63,10 @@ async function route() {
   const h = location.hash.replace(/^#\/?/, '') || '';
   const [page, sub] = h.split('/');
   if (S.user?.role === 'admin') { try { const r = await api('/api/admin/reports'); S.badge = { requests: r.totals.requests, pending: r.totals.pending_count }; } catch {} }
+  clearInterval(window._car);
   renderNav(page);
   window.scrollTo(0, 0);
-  const v = { '': Home, servicios: Home, login: Login, registro: Register, agendar: Book, 'mis-citas': MyAppts, admin: Admin }[page];
+  const v = { '': Home, servicios: Home, contacto: Contact, login: Login, registro: Register, agendar: Book, 'mis-citas': MyAppts, admin: Admin }[page];
   if (!v) return (location.hash = '#/');
   try { await v(sub || ''); } catch (e) { $('#app').innerHTML = `<div class="wrap empty">${esc(e.message)}</div>`; }
 }
@@ -75,6 +76,7 @@ function renderNav(page) {
     <a class="brand" href="#/"><img src="/img/logo.png" alt="Monse's Nail Studio"></a>
     <nav class="menu">
       <a href="#/" class="${on('')}">Inicio</a>
+      <a href="#/contacto" class="${on('contacto')}">Contáctanos</a>
       ${u?.role === 'admin' ? `<a href="#/admin" class="${on('admin')}">Panel</a>` : u ? `<a href="#/mis-citas" class="${on('mis-citas')}">Mis citas</a>` : ''}
       ${u?.role !== 'admin' ? `<a href="#/agendar" class="${on('agendar')}">Agendar</a>` : ''}
       ${u ? `<a href="#" onclick="A.logout();return false">Salir</a>` : `<a href="#/login" class="${on('login')}">Ingresar</a><a class="btn sm" href="#/registro">Crear cuenta</a>`}
@@ -103,6 +105,13 @@ function Home() {
     <div class="grid g3">${promos.map((p) => `<div class="card promo"><span class="tag">PROMO</span><b>${discountLabel(p)}</b><h3 style="font-size:1.25rem;margin:4px 0">${esc(p.title)}</h3><p class="muted">${esc(p.description || '')}</p>
       ${p.ends_on ? `<small class="muted">Válida hasta ${fShort(p.ends_on)}</small>` : ''}</div>`).join('')}</div></div></section>` : ''}
 
+  ${S.pub.gallery?.length ? `<section class="block" id="trabajos" style="padding-bottom:30px"><div class="wrap">
+    <div class="title"><span class="eyebrow">Inspírate</span><h2>Nuestro trabajo</h2></div>
+    <div class="car-wrap"><button class="car-btn l" aria-label="Anterior" onclick="A.carMove(-1)">‹</button>
+      <div class="car" id="car">${S.pub.gallery.map((g, i) => `<figure class="car-item" onclick="A.openWork(${i})"><img loading="lazy" src="${esc(g.url)}" alt="${esc(g.title)}"><figcaption><b class="serif">${esc(g.title)}</b>${g.description ? `<small>${esc(g.description)}</small>` : ''}</figcaption></figure>`).join('')}</div>
+      <button class="car-btn r" aria-label="Siguiente" onclick="A.carMove(1)">›</button></div>
+  </div></section>` : ''}
+
   <section class="block" id="servicios" style="background:#fff"><div class="wrap">
     <div class="title"><span class="eyebrow">Menú de belleza</span><h2>Nuestros servicios</h2></div>
     ${cats.map((c) => `<div class="cat-title serif">${esc(c)}</div><div class="grid g2">${services.filter((s) => s.category === c).map((s) => `
@@ -116,8 +125,58 @@ function Home() {
       ${[['Crea tu cuenta', 'Regístrate con tu correo en un minuto.'], ['Elige tu servicio', 'Escoge uno o varios y tu horario favorito.'], ['Transfiere y envía comprobante', 'Sube la foto de tu depósito desde tu cuenta.'], ['Te confirmamos', 'Verificamos tu pago y listo, ¡te esperamos!']].map((s, i) => `<div class="card"><div class="n">${i + 1}</div><b>${s[0]}</b><p class="muted" style="font-size:.85rem">${s[1]}</p></div>`).join('')}
     </div></div></section>
 
-  <footer><img src="/img/logo.png" alt=""><p class="mt">${esc(business?.name || '')} ${business?.address ? '· ' + esc(business.address) : ''}</p>
-    <p>${business?.phone ? '📞 ' + esc(business.phone) : ''} ${business?.instagram ? ' · ' + esc(business.instagram) : ''}</p></footer>`;
+  <section class="block" id="contacto" style="padding-top:20px"><div class="wrap"><div class="title"><span class="eyebrow">Hablemos</span><h2>Contáctanos</h2></div>${contactHTML()}</div></section>
+  ${footerHTML()}`;
+  startCarousel();
+}
+function startCarousel() {
+  const car = $('#car'); if (!car) return;
+  let paused = false;
+  car.addEventListener('mouseenter', () => (paused = true)); car.addEventListener('mouseleave', () => (paused = false));
+  car.addEventListener('touchstart', () => (paused = true), { passive: true }); car.addEventListener('touchend', () => setTimeout(() => (paused = false), 4000));
+  window._car = setInterval(() => { if (!paused && document.body.contains(car)) A.carMove(1); }, 3500);
+}
+A.carMove = (dir) => {
+  const car = $('#car'); if (!car) return;
+  const step = (car.firstElementChild?.offsetWidth || 280) + 16;
+  const end = car.scrollLeft + car.clientWidth >= car.scrollWidth - 6;
+  if (dir > 0 && end) car.scrollTo({ left: 0, behavior: 'smooth' });
+  else if (dir < 0 && car.scrollLeft < 6) car.scrollTo({ left: car.scrollWidth, behavior: 'smooth' });
+  else car.scrollBy({ left: dir * step, behavior: 'smooth' });
+};
+A.openWork = (i) => { const g = S.pub.gallery[i]; modal(`<img class="proof" style="margin-top:22px" src="${esc(g.url)}" alt="${esc(g.title)}"><h3 class="center">${esc(g.title)}</h3><p class="muted center">${esc(g.description || '')}</p><div class="center mt"><a class="btn" href="#/agendar">Quiero este diseño</a></div>`); };
+const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+function hoursText(h) {
+  if (!h) return '';
+  const order = [1, 2, 3, 4, 5, 6, 0], open = order.filter((d) => !(h.closed_days || []).includes(d));
+  const idx = open.map((d) => order.indexOf(d));
+  const names = open.length > 2 && idx.every((v, i) => i === 0 || v === idx[i - 1] + 1) ? `${DAYS[open[0]]} a ${DAYS[open[open.length - 1]]}` : open.map((d) => DAYS[d]).join(', ');
+  return `${names} · ${fTime(h.open)} – ${fTime(h.close)}`;
+}
+function contactHTML() {
+  const b = S.pub.business || {}, wa = (b.phone || '').replace(/\D/g, '');
+  const item = (ico, t, body) => `<div class="card center"><div class="n" style="width:46px;height:46px;border-radius:50%;background:var(--blush);display:grid;place-items:center;margin:0 auto 10px;font-size:1.3rem">${ico}</div><small class="muted">${t}</small><div style="font-weight:500;margin-top:2px;word-break:break-word">${body}</div></div>`;
+  return `<div class="grid g3">
+    ${b.contact_name ? item('👩', 'Atiende', esc(b.contact_name)) : ''}
+    ${b.phone ? item('📱', 'Teléfono / WhatsApp', `<a href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}">${esc(b.phone)}</a>`) : ''}
+    ${b.email ? item('✉️', 'Correo', `<a href="mailto:${esc(b.email)}">${esc(b.email)}</a>`) : ''}
+    ${b.address ? item('📍', 'Dirección', esc(b.address)) : ''}
+    ${item('🕒', 'Horario de atención', esc(hoursText(S.pub.hours)))}
+    ${b.instagram ? item('📸', 'Instagram', esc(b.instagram)) : ''}
+    ${b.facebook ? item('💬', 'Facebook', esc(b.facebook)) : ''}
+  </div>
+  ${b.about ? `<p class="center muted mt2" style="max-width:560px;margin-inline:auto">${esc(b.about)}</p>` : ''}
+  <div class="row mt2" style="justify-content:center">
+    ${wa ? `<a class="btn ok" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent('Hola, quisiera información sobre sus servicios 💅')}">Escribir por WhatsApp</a>` : ''}
+    <a class="btn" href="#/agendar">Agendar cita</a></div>`;
+}
+function footerHTML() {
+  const b = S.pub.business || {};
+  return `<footer><img src="/img/logo.png" alt=""><p class="mt">${esc(b.name || '')} ${b.address ? '· ' + esc(b.address) : ''}</p>
+    <p>${b.phone ? '📞 ' + esc(b.phone) : ''} ${b.email ? ' · ✉️ ' + esc(b.email) : ''} ${b.instagram ? ' · ' + esc(b.instagram) : ''}</p></footer>`;
+}
+function Contact() {
+  $('#app').innerHTML = `<div class="wrap" style="padding:44px 20px 20px"><div class="title"><span class="eyebrow">Hablemos</span><h1 style="font-size:clamp(2.2rem,6vw,3.4rem)">Contáctanos</h1><p class="muted mt">Resolvemos tus dudas y te ayudamos a elegir tu diseño ideal.</p></div>${contactHTML()}</div>${footerHTML()}`;
 }
 
 function authForm(kind) {
@@ -152,7 +211,7 @@ function bookingHTML(clients) {
   const cats = [...new Set(services.map((s) => s.category))];
   return `<div class="book grid" style="grid-template-columns:1.5fr 1fr;align-items:start">
     <div>
-      ${clients ? `<div class="card" style="margin-bottom:14px"><label style="margin-top:0">Clienta</label><select onchange="bk.client=this.value"><option value="">— Elige —</option>${clients.map((c) => `<option value="${c.id}" ${bk.client === c.id ? 'selected' : ''}>${esc(c.name)} · ${esc(c.email)}</option>`).join('')}</select></div>` : ''}
+      ${clients ? `<div class="card" style="margin-bottom:14px"><label style="margin-top:0">Clienta</label><select onchange="bk.client=this.value"><option value="">— Elige —</option>${clients.map((c) => `<option value="${c.id}" ${bk.client === c.id ? 'selected' : ''}>${esc(c.name)} · ${esc(c.phone || c.email || '')}</option>`).join('')}</select><button type="button" class="btn ghost sm mt" onclick="A.clientModal('',true)">+ Registrar clienta nueva</button></div>` : ''}
       <div class="card"><h3>1 · Servicios</h3>
         ${cats.map((c) => `<p class="cat-title serif" style="font-size:1.25rem;margin:16px 0 8px">${esc(c)}</p>${services.filter((s) => s.category === c).map((s) => `
           <label class="check"><input type="checkbox" ${bk.sel.has(s.id) ? 'checked' : ''} onchange="A.toggleSvc('${s.id}',this.checked)"><span>${esc(s.name)}<small class="muted" style="display:block">${s.duration_min} min</small></span><span class="price">${L(s.price)}</span></label>`).join('')}`).join('')}
@@ -267,10 +326,10 @@ A.sendPay = guard(async (e, id, admin) => {
 A.viewProof = (id) => modal(`<h3>Comprobante</h3><img class="proof" src="/api/payments/${id}/proof" alt="Comprobante" onerror="this.outerHTML='<p class=muted>No se pudo cargar la imagen</p>'"><a class="btn ghost sm" target="_blank" href="/api/payments/${id}/proof">Abrir en pestaña nueva</a>`, true);
 
 // ================= ADMIN =================
-const ADMIN_NAV = [['', '📊', 'Resumen'], ['citas', '📅', 'Citas'], ['horarios', '⏰', 'Horarios'], ['pagos', '💳', 'Pagos'], ['facturas', '🧾', 'Facturación'], ['reportes', '📈', 'Reportes'], ['servicios', '💅', 'Servicios'], ['promos', '🎀', 'Promociones'], ['clientas', '👩', 'Clientas'], ['ajustes', '⚙️', 'Ajustes']];
+const ADMIN_NAV = [['', '📊', 'Resumen'], ['citas', '📅', 'Citas'], ['horarios', '⏰', 'Horarios'], ['pagos', '💳', 'Pagos'], ['facturas', '🧾', 'Facturación'], ['reportes', '📈', 'Reportes'], ['servicios', '💅', 'Servicios'], ['promos', '🎀', 'Promociones'], ['galeria', '🖼️', 'Nuestro trabajo'], ['clientas', '👩', 'Clientas'], ['ajustes', '⚙️', 'Ajustes']];
 async function Admin(sub) {
   if (S.user?.role !== 'admin') { location.hash = '#/login'; return; }
-  const view = { '': AdmHome, citas: AdmAppts, horarios: AdmHours, pagos: AdmPayments, facturas: AdmInvoices, reportes: AdmReports, servicios: AdmServices, promos: AdmPromos, clientas: AdmClients, ajustes: AdmSettings }[sub];
+  const view = { '': AdmHome, citas: AdmAppts, horarios: AdmHours, pagos: AdmPayments, facturas: AdmInvoices, reportes: AdmReports, servicios: AdmServices, promos: AdmPromos, galeria: AdmGallery, clientas: AdmClients, ajustes: AdmSettings }[sub];
   if (!view) return (location.hash = '#/admin');
   const badge = { citas: S.badge.requests, pagos: S.badge.pending };
   $('#app').innerHTML = `<div class="admin"><aside class="side">${ADMIN_NAV.map(([k, i, t]) => `<a href="#/admin${k ? '/' + k : ''}" class="${sub === k ? 'on' : ''}"><span>${i}</span>${t}${badge[k] ? `<span class="badge">${badge[k]}</span>` : ''}</a>`).join('')}</aside><div id="adm"><div class="empty">Cargando…</div></div></div>`;
@@ -302,7 +361,7 @@ async function AdmAppts(el) {
   <div class="tabs">${[['pendiente', 'Solicitudes'], ['confirmada', 'Confirmadas'], ['completada', 'Completadas'], ['cancelada', 'Canceladas'], ['', 'Todas']].map(([k, t]) => `<button class="${apptFilter === k ? 'on' : ''}" onclick="apptFilter='${k}';route()">${t}</button>`).join('')}</div>
   <div class="card scroll">${list.length ? `<table class="tbl"><thead><tr><th>Fecha</th><th>Clienta</th><th>Servicios</th><th>Total</th><th>Pagado</th><th>Estado</th><th></th></tr></thead><tbody>
   ${list.map((a) => `<tr><td><b>${fShort(a.date)}</b><br><small class="muted">${fTime(a.time)}</small></td>
-    <td>${esc(a.client?.name)}<br><small class="muted">${esc(a.client?.phone || a.client?.email || '')}</small></td>
+    <td>${esc(a.client?.name)}<br><small class="muted">${esc(a.client?.phone || (a.client?.email?.endsWith('@sin-correo.local') ? '' : a.client?.email) || '')}</small></td>
     <td>${a.items.map((i) => esc(i.name)).join(', ')}${a.notes ? `<br><small class="muted">📝 ${esc(a.notes)}</small>` : ''}</td>
     <td>${L(a.total)}${a.discount ? `<br><small class="muted">promo −${L(a.discount)}</small>` : ''}</td>
     <td>${L(a.paid)}${a.balance > 0 ? `<br><small class="muted">resta ${L(a.balance)}</small>` : ''}${a.payments.some((p) => p.status === 'pendiente') ? '<br><span class="chip pendiente">por verificar</span>' : ''}</td>
@@ -324,9 +383,9 @@ A.paysModal = (id) => {
   modal(`<h3>Pagos de la cita</h3>${a.payments.map((p) => `<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="grow"><b>${L(p.amount)}</b> · ${p.method} ${chip(p.status)}<br><small class="muted">${fShort(p.paid_on)} ${p.reference ? '· ref ' + esc(p.reference) : ''}</small></div>${p.proof_path ? `<button class="btn ghost sm" onclick="A.viewProof('${p.id}')">Ver imagen</button>` : ''}
     ${p.status === 'pendiente' ? `<button class="btn ok sm" onclick="A.verify('${p.id}')">Depósito verificado</button>` : ''}</div>`).join('')}`);
 };
-A.newAppt = guard(async () => {
+A.newAppt = guard(async (preselect) => {
   const clients = await api('/api/admin/clients');
-  Object.assign(bk, { sel: new Set(), promo: '', date: '', time: '', notes: '', client: '' });
+  Object.assign(bk, { sel: new Set(), promo: '', date: '', time: '', notes: '', client: typeof preselect === 'string' ? preselect : '' });
   modal(`<h3>Nueva cita</h3><div style="margin-top:12px">${bookingHTML(clients)}</div>`, true);
   $('.modal .book').style.gridTemplateColumns = '1fr'; $('.modal .summary').style.position = 'static';
   paintSummary(); loadSlots();
@@ -409,11 +468,17 @@ async function AdmServices(el) {
   ${cats.map((c) => `<div class="card scroll mt"><h3 style="color:var(--rose-d)">${esc(c)}</h3><table class="tbl"><tbody>${list.filter((s) => s.category === c).map((s) => `<tr style="${s.active ? '' : 'opacity:.5'}">
     <td><b>${esc(s.name)}</b><br><small class="muted">${s.duration_min} min ${s.active ? '' : '· oculto'}</small></td>
     <td class="right"><input class="inline-price" type="number" min="0" step="0.01" value="${Number(s.price)}" onchange="A.setPrice('${s.id}',this)"></td>
-    <td class="right"><button class="btn ghost sm" onclick="A.svcModal('${s.id}')">Editar</button></td></tr>`).join('')}</tbody></table></div>`).join('')}`;
+    <td class="right"><div class="acts" style="justify-content:flex-end"><button class="btn ghost sm" onclick="A.svcModal('${s.id}')">Editar</button><button class="btn ghost sm" onclick="A.toggleSvcActive('${s.id}',${!s.active})">${s.active ? 'Desactivar' : 'Activar'}</button><button class="btn bad sm" onclick="A.delSvc('${s.id}')">Eliminar</button></div></td></tr>`).join('')}</tbody></table></div>`).join('')}`;
 }
 A.setPrice = guard(async (id, input) => {
   const s = window._svc.find((x) => x.id === id);
   await api(`/api/admin/services/${id}`, 'PUT', { ...s, price: input.value }); s.price = input.value; toast(`Precio actualizado: ${L(input.value)}`);
+});
+A.toggleSvcActive = guard(async (id, active) => { await api(`/api/admin/services/${id}/active`, 'PATCH', { active }); S.pub = await api('/api/public'); toast(active ? 'Servicio visible' : 'Servicio oculto para clientas'); route(); });
+A.delSvc = guard(async (id) => {
+  const s = window._svc.find((x) => x.id === id);
+  if (!confirm(`¿Eliminar "${s.name}" para siempre?\nLas citas y facturas anteriores no se alteran. Las promos solo de este servicio también se eliminan.\n(Si solo quieres ocultarlo, usa Desactivar.)`)) return;
+  await api(`/api/admin/services/${id}`, 'DELETE'); S.pub = await api('/api/public'); toast('Servicio eliminado'); route();
 });
 A.svcModal = (id) => {
   const s = id ? window._svc.find((x) => x.id === id) : { category: 'Uñas acrílicas', name: '', description: '', price: '', duration_min: 60, active: true, sort: window._svc.length + 1 };
@@ -440,8 +505,9 @@ async function AdmPromos(el) {
   el.innerHTML = `<div class="page-h"><h2>Promociones y ofertas</h2><button class="btn" onclick="A.promoModal()">+ Nueva promo</button></div>
   <div class="grid g2">${list.map((p) => `<div class="card promo"><span class="tag">${p.active ? 'ACTIVA' : 'PAUSADA'}</span><b>${discountLabel(p)}</b><h3 style="font-size:1.25rem">${esc(p.title)}</h3><p class="muted">${esc(p.description || '')}</p>
     <small class="muted">${p.service_id ? 'Solo: ' + esc(svcs.find((s) => s.id === p.service_id)?.name || '—') : 'Toda la cita'} ${p.starts_on || p.ends_on ? '· ' + (p.starts_on ? fShort(p.starts_on) : '…') + ' → ' + (p.ends_on ? fShort(p.ends_on) : '…') : ''}</small>
-    <div class="acts mt"><button class="btn ghost sm" onclick="A.promoModal('${p.id}')">Editar</button><button class="btn bad sm" onclick="A.delPromo('${p.id}')">Eliminar</button></div></div>`).join('') || '<div class="card empty">Crea tu primera promoción 🎀</div>'}</div>`;
+    <div class="acts mt"><button class="btn ghost sm" onclick="A.promoModal('${p.id}')">Editar</button><button class="btn ghost sm" onclick="A.togglePromo('${p.id}',${!p.active})">${p.active ? 'Pausar' : 'Activar'}</button><button class="btn bad sm" onclick="A.delPromo('${p.id}')">Eliminar</button></div></div>`).join('') || '<div class="card empty">Crea tu primera promoción 🎀</div>'}</div>`;
 }
+A.togglePromo = guard(async (id, active) => { await api(`/api/admin/promos/${id}/active`, 'PATCH', { active }); S.pub = await api('/api/public'); toast(active ? 'Promoción activa' : 'Promoción pausada'); route(); });
 A.promoModal = (id) => {
   const p = id ? window._promos.find((x) => x.id === id) : { title: '', description: '', discount_type: 'percent', discount_value: 10, service_id: '', starts_on: '', ends_on: '', active: true };
   modal(`<h3>${id ? 'Editar' : 'Nueva'} promoción</h3><form onsubmit="A.savePromo(event,'${id || ''}')">
@@ -461,11 +527,62 @@ A.savePromo = guard(async (e, id) => {
 });
 A.delPromo = guard(async (id) => { if (!confirm('¿Eliminar promoción?')) return; await api(`/api/admin/promos/${id}`, 'DELETE'); S.pub = await api('/api/public'); route(); });
 
+// ---- galería "Nuestro trabajo"
+async function AdmGallery(el) {
+  const list = await api('/api/admin/gallery');
+  window._gal = list;
+  el.innerHTML = `<div class="page-h"><h2>Nuestro trabajo</h2><button class="btn" onclick="A.workModal()">+ Agregar diseño</button></div>
+  <p class="muted" style="margin:-8px 0 14px">Estas fotos pasan solas en un carrusel en la página de inicio. Sube tus mejores diseños, por ejemplo “Diseño navideño”.</p>
+  <div class="grid g3">${list.map((g) => `<div class="card" style="padding:12px;${g.active ? '' : 'opacity:.55'}"><img src="${esc(g.url)}" alt="" style="width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:12px">
+    <h3 style="font-size:1.25rem;margin:10px 0 2px">${esc(g.title)} ${g.active ? '' : '<span class="chip cancelada">oculto</span>'}</h3><p class="muted" style="font-size:.85rem">${esc(g.description || '')}</p>
+    <div class="acts mt"><button class="btn ghost sm" onclick="A.workModal('${g.id}')">Editar</button><button class="btn ghost sm" onclick="A.toggleWork('${g.id}',${!g.active})">${g.active ? 'Ocultar' : 'Mostrar'}</button><button class="btn bad sm" onclick="A.delWork('${g.id}')">Eliminar</button></div></div>`).join('') || '<div class="card empty" style="grid-column:1/-1">Aún no hay fotos. ¡Agrega tu primer diseño! 💅</div>'}</div>`;
+}
+A.workModal = (id) => {
+  const g = id ? window._gal.find((x) => x.id === id) : { title: '', description: '' };
+  modal(`<h3>${id ? 'Editar' : 'Agregar'} diseño</h3><form onsubmit="A.saveWork(event,'${id || ''}')">
+    <label>Foto ${id ? '(deja vacío para conservar la actual)' : ''}</label><input type="file" name="image" accept="image/*" ${id ? '' : 'required'} onchange="A.previewWork(this)">
+    <img id="wpreview" class="proof" style="max-height:240px;width:auto;${id ? '' : 'display:none'}" src="${id ? esc(g.url) : ''}" alt="">
+    <label>Título</label><input name="title" required maxlength="100" placeholder="Diseño navideño" value="${esc(g.title)}">
+    <label>Descripción</label><textarea name="description" rows="3" maxlength="400" placeholder="Rojo cereza con detalles dorados y copos de nieve…">${esc(g.description || '')}</textarea>
+    <button class="btn mt2" style="width:100%">Guardar</button></form>`);
+};
+A.previewWork = (inp) => { const f = inp.files[0], p = $('#wpreview'); if (f) { p.src = URL.createObjectURL(f); p.style.display = 'block'; } };
+A.saveWork = guard(async (e, id) => {
+  e.preventDefault(); const f = e.target, btn = f.querySelector('button'); btn.disabled = true;
+  try {
+    const file = f.image.files[0];
+    const body = { title: f.title.value, description: f.description.value, image: file ? await fileToDataUrl(file) : undefined };
+    await api(id ? `/api/admin/gallery/${id}` : '/api/admin/gallery', id ? 'PUT' : 'POST', body);
+    S.pub = await api('/api/public'); toast('Diseño guardado ✨'); closeModal(); route();
+  } finally { btn.disabled = false; }
+});
+A.toggleWork = guard(async (id, active) => { await api(`/api/admin/gallery/${id}/active`, 'PATCH', { active }); S.pub = await api('/api/public'); route(); });
+A.delWork = guard(async (id) => { if (!confirm('¿Eliminar este diseño y su foto?')) return; await api(`/api/admin/gallery/${id}`, 'DELETE'); S.pub = await api('/api/public'); toast('Eliminado'); route(); });
+
 // ---- clientas
 async function AdmClients(el) {
   const list = await api('/api/admin/clients');
-  el.innerHTML = `<div class="page-h"><h2>Clientas</h2><span class="muted">${list.length} registradas</span></div><div class="card scroll">${list.length ? `<table class="tbl"><thead><tr><th>Nombre</th><th>Correo</th><th>Teléfono</th><th>Visitas</th><th class="right">Total gastado</th></tr></thead><tbody>${list.map((c) => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.email)}</td><td>${c.phone ? `<a href="https://wa.me/${esc(c.phone.replace(/\D/g, ''))}" target="_blank">${esc(c.phone)}</a>` : '—'}</td><td>${c.visits}</td><td class="right">${L(c.spent)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Aún no hay clientas registradas</div>'}</div>`;
+  window._clients = list;
+  el.innerHTML = `<div class="page-h"><h2>Clientas</h2><span class="muted">${list.length} registradas</span><button class="btn" onclick="A.clientModal()">+ Registrar clienta</button></div><div class="card scroll">${list.length ? `<table class="tbl"><thead><tr><th>Nombre</th><th>Correo</th><th>Teléfono</th><th>Visitas</th><th class="right">Total gastado</th><th></th></tr></thead><tbody>${list.map((c) => `<tr><td><b>${esc(c.name)}</b>${c.can_login ? '' : '<br><small class="muted">sin acceso a la web</small>'}</td><td>${esc(c.email || '—')}</td><td>${c.phone ? `<a href="https://wa.me/${esc(c.phone.replace(/\D/g, ''))}" target="_blank">${esc(c.phone)}</a>` : '—'}</td><td>${c.visits}</td><td class="right">${L(c.spent)}</td><td class="right"><button class="btn ghost sm" onclick="A.clientModal('${c.id}')">Editar</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Aún no hay clientas registradas</div>'}</div>`;
 }
+A.clientModal = (id, fromAppt) => {
+  const c = id ? window._clients.find((x) => x.id === id) : { name: '', phone: '', email: '', can_login: false };
+  modal(`<h3>${id ? 'Editar' : 'Registrar'} clienta</h3>
+  <p class="muted">${id ? '' : 'Nombre y teléfono bastan para agendarle citas. El correo y la contraseña son opcionales: sirven si quieres que ella también entre a la página.'}</p>
+  <form onsubmit="A.saveClient(event,'${id || ''}',${!!fromAppt})">
+    <label>Nombre completo</label><input name="name" required maxlength="100" value="${esc(c.name)}">
+    <label>Teléfono / WhatsApp</label><input name="phone" type="tel" value="${esc(c.phone || '')}" placeholder="+504 9999-9999">
+    <label>Correo (opcional)</label><input name="email" type="email" value="${esc(c.email || '')}">
+    <label>${id ? 'Nueva contraseña (déjala vacía para no cambiarla)' : 'Contraseña (opcional)'}</label><input name="password" type="text" minlength="6" autocomplete="off" placeholder="Mínimo 6 caracteres">
+    <button class="btn mt2" style="width:100%">Guardar</button></form>`);
+};
+A.saveClient = guard(async (e, id, fromAppt) => {
+  e.preventDefault(); const f = e.target;
+  const body = { name: f.name.value, phone: f.phone.value, email: f.email.value, password: f.password.value };
+  const r = await api(id ? `/api/admin/clients/${id}` : '/api/admin/clients', id ? 'PUT' : 'POST', body);
+  toast(id ? 'Clienta actualizada' : 'Clienta registrada ✨'); closeModal();
+  if (fromAppt) A.newAppt(r.id); else route();
+});
 
 // ---- horarios: habilitar / bloquear por día
 let hrDate = todayStr();
@@ -507,7 +624,8 @@ async function AdmSettings(el) {
   <form class="card" onsubmit="A.saveSet(event,'bank')"><h3>Cuenta para transferencias</h3><p class="muted">Se muestra a las clientas al subir su comprobante.</p>
     <label>Banco</label><input name="bank" value="${esc(bank.bank)}"><label>Tipo de cuenta</label><input name="type" value="${esc(bank.type)}"><label>Número de cuenta</label><input name="account" value="${esc(bank.account)}"><label>A nombre de</label><input name="holder" value="${esc(bank.holder)}"><label>Nota</label><input name="note" value="${esc(bank.note || '')}"><button class="btn mt">Guardar</button></form>
   <form class="card" onsubmit="A.saveSet(event,'business')"><h3>Datos del negocio</h3>
-    <label>Nombre</label><input name="name" value="${esc(b.name)}"><label>Teléfono</label><input name="phone" value="${esc(b.phone || '')}"><label>Dirección</label><input name="address" value="${esc(b.address || '')}"><label>Instagram</label><input name="instagram" value="${esc(b.instagram || '')}"><button class="btn mt">Guardar</button></form>
+    <p class="muted">Esto aparece en la página <b>Contáctanos</b> y en el pie de página.</p>
+    <label>Nombre del negocio</label><input name="name" value="${esc(b.name)}"><label>Persona de contacto</label><input name="contact_name" value="${esc(b.contact_name || '')}"><label>Teléfono / WhatsApp</label><input name="phone" value="${esc(b.phone || '')}" placeholder="+504 9999-9999"><label>Correo</label><input name="email" type="email" value="${esc(b.email || '')}"><label>Dirección</label><input name="address" value="${esc(b.address || '')}"><label>Instagram</label><input name="instagram" value="${esc(b.instagram || '')}" placeholder="@monsesnailstudio"><label>Facebook</label><input name="facebook" value="${esc(b.facebook || '')}"><label>Mensaje de bienvenida (opcional)</label><textarea name="about" rows="2" maxlength="400">${esc(b.about || '')}</textarea><button class="btn mt">Guardar</button></form>
   <form class="card" onsubmit="A.saveSet(event,'hours')"><h3>Horario de atención</h3>
     <div class="grid g2" style="gap:12px"><div><label>Abre</label><input type="time" name="open" value="${h.open}"></div><div><label>Cierra</label><input type="time" name="close" value="${h.close}"></div></div>
     <label>Intervalo entre citas</label><select name="slot">${[15, 30, 60].map((m) => `<option value="${m}" ${h.slot === m ? 'selected' : ''}>${m} min</option>`).join('')}</select>

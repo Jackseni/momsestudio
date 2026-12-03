@@ -155,3 +155,17 @@ input[type=checkbox],input[type=radio]{width:auto;accent-color:var(--rose-d)}
 .slot.booked{background:var(--blush-2);color:var(--rose-d);border-color:var(--blush-2);opacity:.85;cursor:not-allowed}
 .slot.free{border-color:#b9dcc9;background:#f2faf6}
 .slot[disabled]{pointer-events:auto}
+
+/* carrusel "Nuestro trabajo" */
+.car-wrap{position:relative}
+.car{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:6px 2px 14px}
+.car::-webkit-scrollbar{display:none}
+.car-item{flex:0 0 min(290px,78%);scroll-snap-align:start;cursor:pointer;background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 10px 26px -16px rgba(185,101,122,.45);transition:.25s}
+.car-item:hover{transform:translateY(-4px)}
+.car-item img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block;background:var(--blush)}
+.car-item figcaption{padding:12px 16px 16px}
+.car-item figcaption b{font-size:1.3rem;color:var(--rose-d);display:block}
+.car-item figcaption small{color:var(--muted);display:block;line-height:1.4;margin-top:2px}
+.car-btn{position:absolute;top:38%;z-index:3;width:42px;height:42px;border-radius:50%;border:0;background:#fff;color:var(--rose-d);font-size:1.7rem;line-height:1;box-shadow:var(--shadow)}
+.car-btn.l{left:-8px}.car-btn.r{right:-8px}
+@media(max-width:560px){.car-btn{display:none}}
