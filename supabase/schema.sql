@@ -125,7 +125,7 @@ select * from (values
 where not exists (select 1 from services);
 
 insert into promos (title,description,discount_type,discount_value)
-select 'Bienvenida 10%','10% de descuento en tu primera cita','percent',10
+select 'Promo de bienvenida 10%','10% de descuento en tu primera cita','percent',10
 where not exists (select 1 from promos);
 -- Horarios por día: la admin abre/cierra días y bloquea horas puntuales
 create table if not exists day_overrides (

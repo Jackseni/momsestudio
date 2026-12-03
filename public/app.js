@@ -75,10 +75,10 @@ function renderNav(page) {
   $('#nav').innerHTML = `<div class="topbar"><div class="wrap">
     <a class="brand" href="#/"><img src="/img/logo.png" alt="Monse's Nail Studio"></a>
     <nav class="menu">
-      <a href="#/" class="${on('')}">Inicio</a>
+      <a href="#/" class="hide-sm ${on('')}">Inicio</a>
       <a href="#/contacto" class="${on('contacto')}">Contáctanos</a>
       ${u?.role === 'admin' ? `<a href="#/admin" class="${on('admin')}">Panel</a>` : u ? `<a href="#/mis-citas" class="${on('mis-citas')}">Mis citas</a>` : ''}
-      ${u?.role !== 'admin' ? `<a href="#/agendar" class="${on('agendar')}">Agendar</a>` : ''}
+      ${u?.role !== 'admin' ? `<a href="#/agendar" class="hide-sm ${on('agendar')}">Agendar</a>` : ''}
       ${u ? `<a href="#" onclick="A.logout();return false">Salir</a>` : `<a href="#/login" class="${on('login')}">Ingresar</a><a class="btn sm" href="#/registro">Crear cuenta</a>`}
     </nav></div></div>`;
 }
@@ -334,11 +334,20 @@ async function Admin(sub) {
   const badge = { citas: S.badge.requests, pagos: S.badge.pending };
   $('#app').innerHTML = `<div class="admin"><aside class="side">${ADMIN_NAV.map(([k, i, t]) => `<a href="#/admin${k ? '/' + k : ''}" class="${sub === k ? 'on' : ''}"><span>${i}</span>${t}${badge[k] ? `<span class="badge">${badge[k]}</span>` : ''}</a>`).join('')}</aside><div id="adm"><div class="empty">Cargando…</div></div></div>`;
   await view($('#adm'));
+  stackTables($('#adm'));
+}
+function stackTables(root) { // pone data-label en cada celda para mostrar tablas como tarjetas en el celular
+  root.querySelectorAll('table.tbl').forEach((t) => {
+    const heads = [...t.querySelectorAll('thead th')].map((h) => h.textContent.trim());
+    if (!heads.length) return;
+    t.classList.add('stack');
+    t.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((td, i) => heads[i] && td.setAttribute('data-label', heads[i])));
+  });
 }
 const stat = (label, val, cls = '') => `<div class="card kpi ${cls}"><small>${label}</small><b>${val}</b></div>`;
 function barsChart(data, key, label, h) {
   const max = Math.max(1, ...data.map((d) => d[key]));
-  return `<div class="bars" style="${h ? `height:${h}px` : ''}">${data.map((d) => `<div class="b" title="${esc(label(d))}: ${L(d[key])}"><i style="height:${(d[key] / max) * 100}%"></i><span>${esc(label(d, true))}</span></div>`).join('')}</div>`;
+  return `<div class="bars ${data.length > 16 ? 'dense' : ''}" style="${h ? `height:${h}px` : ''}">${data.map((d) => `<div class="b" title="${esc(label(d))}: ${L(d[key])}"><i style="height:${(d[key] / max) * 100}%"></i><span>${esc(label(d, true))}</span></div>`).join('')}</div>`;
 }
 
 // ---- resumen
@@ -563,7 +572,7 @@ A.delWork = guard(async (id) => { if (!confirm('¿Eliminar este diseño y su fot
 async function AdmClients(el) {
   const list = await api('/api/admin/clients');
   window._clients = list;
-  el.innerHTML = `<div class="page-h"><h2>Clientes</h2><span class="muted">${list.length} registrados</span><button class="btn" onclick="A.clientModal()">+ Registrar cliente</button></div><div class="card scroll">${list.length ? `<table class="tbl"><thead><tr><th>Nombre</th><th>Correo</th><th>Teléfono</th><th>Visitas</th><th class="right">Total gastado</th><th></th></tr></thead><tbody>${list.map((c) => `<tr><td><b>${esc(c.name)}</b>${c.can_login ? '' : '<br><small class="muted">sin acceso a la web</small>'}</td><td>${esc(c.email || '—')}</td><td>${c.phone ? `<a href="https://wa.me/${esc(c.phone.replace(/\D/g, ''))}" target="_blank">${esc(c.phone)}</a>` : '—'}</td><td>${c.visits}</td><td class="right">${L(c.spent)}</td><td class="right"><button class="btn ghost sm" onclick="A.clientModal('${c.id}')">Editar</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Aún no hay clientes. <br><br><button class="btn" onclick="A.clientModal()">+ Registrar cliente</button></div>'}</div>`;
+  el.innerHTML = `<div class="page-h"><h2>Clientes</h2><span class="muted">${list.length} registrados</span><button class="btn" onclick="A.clientModal()">+ Registrar cliente</button></div><div class="card scroll">${list.length ? `<table class="tbl"><thead><tr><th>Nombre</th><th>Correo</th><th>Teléfono</th><th>Visitas</th><th class="right">Total gastado</th><th></th></tr></thead><tbody>${list.map((c) => `<tr><td><b>${esc(c.name)}</b>${c.can_login ? '' : '<br><small class="muted">sin acceso a la web</small>'}</td><td>${esc(c.email || '—')}</td><td>${c.phone ? `<a href="https://wa.me/${esc(c.phone.replace(/\D/g, ''))}" target="_blank">${esc(c.phone)}</a>` : '—'}</td><td>${c.visits}</td><td class="right">${L(c.spent)}</td><td class="right"><button class="btn ghost sm" onclick="A.clientModal('${c.id}')">Editar</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Aún no hay clientes registrados</div>'}</div>`;
 }
 A.clientModal = (id, fromAppt) => {
   const c = id ? window._clients.find((x) => x.id === id) : { name: '', phone: '', email: '', can_login: false };
