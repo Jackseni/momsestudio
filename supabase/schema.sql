@@ -105,22 +105,22 @@ on conflict (key) do nothing;
 
 insert into services (category,name,description,price,duration_min,sort)
 select * from (values
- ('Uñas acrílicas','Uñas acrílicas','Set completo de uñas acrílicas en la forma y largo que prefieras.',650,150,1),
+ ('Uñas acrílicas','Uñas acrílicas','Precio desde L 500; varía según largo y diseño.',500,150,1),
  ('Uñas acrílicas','Pintado permanente','Esmalte semipermanente de larga duración.',300,60,2),
- ('Uñas acrílicas','Builder gel con pintado permanente','Refuerzo en builder gel + color permanente.',550,120,3),
- ('Uñas acrílicas','Baño acrílico','Capa de acrílico sobre tu uña natural para darle fuerza.',500,90,4),
- ('Uñas acrílicas','Nivelación con builder gel en uña natural','Superficie lisa y pareja sobre uña natural.',450,90,5),
- ('Uñas acrílicas','Nivelación con rubber','Base rubber que nivela y flexibiliza la uña.',450,90,6),
- ('Uñas acrílicas','Dual System','Uñas esculpidas con sistema dual y acabado perfecto.',700,150,7),
- ('Uñas acrílicas','Acripie','Uñas acrílicas para los pies.',600,120,8),
- ('Uñas acrílicas','Retiro acrílico','Retiro seguro de acrílico sin dañar tu uña.',150,45,9),
- ('Uñas acrílicas','Refill','Relleno de acrílico a las 2–3 semanas.',450,90,10),
- ('Uñas acrílicas','Retiro de permanente','Retiro de esmalte permanente.',100,30,11),
- ('Pedicura','Pedicura spa con pintado permanente','Exfoliación, mascarilla, masaje e hidratación + color permanente.',550,90,12),
- ('Pedicura','Pedicura normal con pintado permanente','Limpieza, corte y limado + color permanente.',400,75,13),
- ('Pedicura','Pedicura estética con pintado permanente','Pedicura detallada con acabado estético + color permanente.',450,80,14),
- ('Pedicura','Pedicura clínica (no incluye pintado)','Tratamiento para callosidades y uñas con cuidado especial.',500,75,15),
- ('Otros servicios','Pintado permanente con vitamina','Color permanente con tratamiento de vitaminas para tus uñas.',350,60,16)
+ ('Uñas acrílicas','Pintado permanente con vitamina','Color permanente con tratamiento de vitaminas para tus uñas.',340,60,3),
+ ('Uñas acrílicas','Builder gel con pintado permanente','Refuerzo en builder gel + color permanente.',430,120,4),
+ ('Uñas acrílicas','Baño acrílico','Capa de acrílico sobre tu uña natural para darle fuerza.',430,90,5),
+ ('Uñas acrílicas','Nivelación con builder gel en uña natural','Superficie lisa y pareja sobre uña natural.',380,90,6),
+ ('Uñas acrílicas','Nivelación con rubber','Base rubber que nivela y flexibiliza la uña.',350,90,7),
+ ('Uñas acrílicas','Dual System','Uñas esculpidas con sistema dual y acabado perfecto.',430,150,8),
+ ('Uñas acrílicas','Acripie','Uñas acrílicas para los pies.',400,120,9),
+ ('Uñas acrílicas','Retiro acrílico','Retiro seguro de acrílico sin dañar tu uña.',100,45,10),
+ ('Uñas acrílicas','Retiro de permanente','Retiro de esmalte permanente.',80,30,11),
+ ('Uñas acrílicas','Refill','Relleno de acrílico a las 2–3 semanas.',400,90,12),
+ ('Pedicura','Pedicura spa con pintado permanente','Exfoliación, mascarilla, masaje e hidratación + color permanente.',700,90,13),
+ ('Pedicura','Pedicura normal con pintado permanente','Limpieza, corte y limado + color permanente.',580,75,14),
+ ('Pedicura','Pedicura estética con pintado permanente','Pedicura detallada con acabado estético + color permanente.',650,80,15),
+ ('Pedicura','Pedicura clínica (no incluye pintado)','Tratamiento para callosidades y uñas con cuidado especial.',500,75,16)
 ) as v(category,name,description,price,duration_min,sort)
 where not exists (select 1 from services);
 

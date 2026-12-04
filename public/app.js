@@ -97,7 +97,7 @@ function Home() {
       <p>Acrílicas, builder gel, permanente y pedicura spa. Reserva tu cita en minutos y paga por transferencia, sin filas ni complicaciones.</p>
       <div class="row"><a class="btn" href="#/agendar">Agendar mi cita</a><a class="btn ghost" href="#servicios" onclick="document.getElementById('servicios').scrollIntoView();return false">Ver servicios</a></div>
     </div>
-    <div class="arch"><img src="/img/hero.png" alt="Diseño de uñas"><span class="sparkle" style="top:18%;left:14%">✦</span><span class="sparkle" style="bottom:12%;right:12%;font-size:1rem">✦</span></div>
+    <div class="arch"><img src="/img/hero.jpg" alt="Monse's Nail Studio"><span class="sparkle" style="top:18%;left:14%">✦</span><span class="sparkle" style="bottom:12%;right:12%;font-size:1rem">✦</span></div>
   </div></section>
 
   ${promos.length ? `<section class="block" style="padding-top:20px"><div class="wrap">
@@ -116,6 +116,7 @@ function Home() {
     <div class="title"><span class="eyebrow">Menú de belleza</span><h2>Nuestros servicios</h2></div>
     ${cats.map((c) => `<div class="cat-title serif">${esc(c)}</div><div class="grid g2">${services.filter((s) => s.category === c).map((s) => `
       <div class="card svc"><div><h4>${esc(s.name)}</h4><small>${esc(s.description || '')}</small><small>⏱ ${s.duration_min} min</small></div><div class="price">${L(s.price)}</div></div>`).join('')}</div>`).join('')}
+    <div class="quality mt2"><span class="q-ico">✔</span><p>Trabajamos únicamente con materiales de<br><b class="serif">calidad y de uso profesional.</b></p><span class="q-ico">♡</span></div>
     <div class="center mt2"><a class="btn" href="#/agendar">Reservar ahora</a></div>
   </div></section>
 
